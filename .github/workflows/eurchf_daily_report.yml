@@ -2,6 +2,7 @@ name: Daily EUR/CHF FX Report
 
 on:
   schedule:
+    # Runs daily at 18:00 UTC (19:00 CET / 20:00 CEST)
     - cron: "0 18 * * *"
   workflow_dispatch:
 
@@ -21,7 +22,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install requests pandas matplotlib great-tables tabulate jinja2
+          pip install requests pandas matplotlib great-tables css-inline tabulate jinja2
 
       - name: Run EUR/CHF report script
         env:
