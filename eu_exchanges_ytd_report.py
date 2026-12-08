@@ -54,7 +54,6 @@ GMAIL_APP_PASSWORD = os.environ["GMAIL_APP_PASSWORD"]
 RECIPIENT_EMAIL = os.environ.get("RECIPIENT_EMAIL", GMAIL_SENDER)
 
 CHART_PATH = BASE_DIR / "eu_exchanges_ytd_performance.png"
-CSV_PATH = BASE_DIR / f"eu_exchanges_ytd_{YEAR}.csv"
 
 
 def fetch_indices_ytd(start_date: str, end_date: str) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -192,49 +191,65 @@ def build_great_table_html(summary: pd.DataFrame, as_of_date: str) -> str:
     return gt.as_raw_html(inline_css=True)
 
 
-def build_charts(ytd_pct_df: pd.DataFrame, summary: pd.DataFrame, chart_path: Path) -> None:
-    """Generate a two-panel chart: (1) YTD % trajectories and (2) YTD % bar comparison."""
-    plt.style.use("seaborn-v0_8-whitegrid")
-    fig, (ax1, ax2) = plt.subplots(
-        2, 1, figsize=(11, 8.2), gridspec_kw={"height_ratios": [1.35, 1]}
-    )
-
-    palette = ["#1f4e78", "#2e7d32", "#c62828", "#6a1b9a", "#ef6c00", "#00838f", "#455a64", "#ad1457"]
-
-    # Panel 1: YTD % Historical Curves
-    for idx, col in enumerate(ytd_pct_df.columns):
+def _plot_ytd_group(ax, ytd_pct_df: pd.DataFrame, columns: list[str], title: str, palette: list[str]) -> None:
+    """Plot up to 4 YTD % curves on a single subplot axis."""
+    for idx, col in enumerate(columns):
         latest_pct = ytd_pct_df[col].iloc[-1]
-        ax1.plot(
+        ax.plot(
             ytd_pct_df.index,
             ytd_pct_df[col],
-            linewidth=1.7,
+            linewidth=1.8,
             color=palette[idx % len(palette)],
             label=f"{col} ({latest_pct:+.1f}%)",
         )
+    ax.axhline(0, color="#333333", linewidth=1, linestyle="--")
+    ax.set_title(title, fontsize=11.5, fontweight="bold", pad=10)
+    ax.set_ylabel("YTD Return (%)", fontsize=10, fontweight="bold")
+    ax.legend(loc="upper left", ncol=2, fontsize=8.5, frameon=True)
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %d"))
 
-    ax1.axhline(0, color="#333333", linewidth=1, linestyle="--")
-    ax1.set_title(
-        f"Main European Exchanges — YTD Performance ({YEAR})",
-        fontsize=13,
-        fontweight="bold",
-        pad=12,
+
+def build_charts(ytd_pct_df: pd.DataFrame, summary: pd.DataFrame, chart_path: Path) -> None:
+    """Generate two 4-exchange YTD % charts plus a YTD ranking bar chart."""
+    plt.style.use("seaborn-v0_8-whitegrid")
+    fig, (ax1, ax2, ax3) = plt.subplots(
+        3, 1, figsize=(11, 11.5), gridspec_kw={"height_ratios": [1.15, 1.15, 1.1]}
     )
-    ax1.set_ylabel("YTD Return (%)", fontsize=10, fontweight="bold")
-    ax1.legend(loc="upper left", ncol=2, fontsize=8.5, frameon=True)
-    ax1.xaxis.set_major_formatter(mdates.DateFormatter("%b %d"))
 
-    # Panel 2: Current YTD % Horizontal Bar Ranking
+    available_cols = list(ytd_pct_df.columns)
+    group_1 = available_cols[:4]
+    group_2 = available_cols[4:8]
+
+    palette_1 = ["#1f4e78", "#2e7d32", "#c62828", "#6a1b9a"]
+    palette_2 = ["#ef6c00", "#00838f", "#455a64", "#ad1457"]
+
+    _plot_ytd_group(
+        ax1,
+        ytd_pct_df,
+        group_1,
+        f"European Exchanges (Group 1 of 2) — YTD Performance ({YEAR})",
+        palette_1,
+    )
+    _plot_ytd_group(
+        ax2,
+        ytd_pct_df,
+        group_2,
+        f"European Exchanges (Group 2 of 2) — YTD Performance ({YEAR})",
+        palette_2,
+    )
+
+    # Panel 3: Current YTD % Horizontal Bar Ranking
     ranked = summary.sort_values("YTD_Pct", ascending=True)
     colors = ["#2e7d32" if v >= 0 else "#c62828" for v in ranked["YTD_Pct"]]
-    bars = ax2.barh(ranked["Index"], ranked["YTD_Pct"], color=colors, alpha=0.85, height=0.6)
-    ax2.axvline(0, color="#333333", linewidth=1)
-    ax2.set_xlabel("YTD Return (%)", fontsize=10, fontweight="bold")
-    ax2.set_title("YTD Return Ranking at Latest Close", fontsize=11, fontweight="bold", pad=8)
+    bars = ax3.barh(ranked["Index"], ranked["YTD_Pct"], color=colors, alpha=0.85, height=0.6)
+    ax3.axvline(0, color="#333333", linewidth=1)
+    ax3.set_xlabel("YTD Return (%)", fontsize=10, fontweight="bold")
+    ax3.set_title("YTD Return Ranking at Latest Close", fontsize=11, fontweight="bold", pad=8)
 
     for bar, val in zip(bars, ranked["YTD_Pct"]):
         offset = 0.25 if val >= 0 else -0.25
         ha = "left" if val >= 0 else "right"
-        ax2.text(
+        ax3.text(
             val + offset,
             bar.get_y() + bar.get_height() / 2,
             f"{val:+.2f}%",
@@ -246,17 +261,15 @@ def build_charts(ytd_pct_df: pd.DataFrame, summary: pd.DataFrame, chart_path: Pa
         )
 
     margin = max(2.0, ranked["YTD_Pct"].abs().max() * 0.18)
-    ax2.set_xlim(min(0, ranked["YTD_Pct"].min()) - margin, max(0, ranked["YTD_Pct"].max()) + margin)
+    ax3.set_xlim(min(0, ranked["YTD_Pct"].min()) - margin, max(0, ranked["YTD_Pct"].max()) + margin)
 
     plt.tight_layout()
     plt.savefig(chart_path, dpi=150)
     plt.close(fig)
 
 
-def send_email_report(
-    ytd_pct_df: pd.DataFrame, summary: pd.DataFrame, gt_html: str, chart_path: Path, csv_path: Path
-) -> None:
-    """Send daily HTML summary with inline chart in email body and CSV attached via Gmail SMTP."""
+def send_email_report(summary: pd.DataFrame, gt_html: str, chart_path: Path) -> None:
+    """Send daily HTML summary with inline chart in email body via Gmail SMTP (no attachments)."""
     as_of_date = summary["Last_Date"].max()
     stoxx = summary.loc[summary["Index"] == "Euro Stoxx 50"].iloc[0]
     best = summary.sort_values("YTD_Pct", ascending=False).iloc[0]
@@ -284,13 +297,12 @@ def send_email_report(
         <div style="margin-top: 16px; margin-bottom: 16px; font-size: 90.75%;">
           {gt_html}
         </div>
-        <h3>Historical YTD Performance</h3>
+        <h3>Historical YTD Performance (4 Exchanges per Graph)</h3>
         <p><img src="cid:{chart_cid}" alt="European Exchanges YTD Performance Chart" style="max-width: 100%; height: auto; border: 1px solid #ddd;" /></p>
-        <p style="font-size: 12px; color: #666;">Full daily YTD percentage history CSV attached.</p>
       </body>
     </html>
     """
-    msg.set_content("Your email client does not support HTML. See attached CSV.")
+    msg.set_content("Your email client does not support HTML.")
     msg.add_alternative(html_body, subtype="html")
 
     html_part = msg.get_payload()[-1]
@@ -302,8 +314,6 @@ def send_email_report(
         filename=chart_path.name,
     )
 
-    msg.add_attachment(csv_path.read_bytes(), maintype="text", subtype="csv", filename=csv_path.name)
-
     with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
         smtp.login(GMAIL_SENDER, GMAIL_APP_PASSWORD)
         smtp.send_message(msg)
@@ -314,9 +324,7 @@ if __name__ == "__main__":
     as_of_date = summary_df["Last_Date"].max()
 
     print(render_console_summary(summary_df))
-    ytd_pct_df.to_csv(CSV_PATH, index_label="Date")
-
     build_charts(ytd_pct_df, summary_df, CHART_PATH)
     gt_html = build_great_table_html(summary_df, as_of_date)
-    send_email_report(ytd_pct_df, summary_df, gt_html, CHART_PATH, CSV_PATH)
+    send_email_report(summary_df, gt_html, CHART_PATH)
     print(f"European Exchanges report sent successfully at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
