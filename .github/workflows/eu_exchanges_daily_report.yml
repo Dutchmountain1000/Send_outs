@@ -1,0 +1,32 @@
+name: Daily European Exchanges Report
+
+on:
+  schedule:
+    # Runs Mon-Fri at 17:15 UTC (18:15 CET in winter / 19:15 CEST in summer)
+    - cron: "15 17 * * 1-5"
+  workflow_dispatch:
+
+jobs:
+  run-eu-exchanges-report:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install yfinance pandas matplotlib great-tables css-inline tabulate jinja2
+
+      - name: Run European Exchanges report script
+        env:
+          GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          RECIPIENT_EMAIL: ${{ secrets.RECIPIENT_EMAIL }}
+        run: python eu_exchanges_ytd_report.py
