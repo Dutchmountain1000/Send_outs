@@ -2,3 +2,5 @@
 gmail_config.env
 *.png
 *.csv
+__pycache__/
+*.pyc
