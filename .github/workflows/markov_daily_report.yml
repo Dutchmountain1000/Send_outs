@@ -1,0 +1,55 @@
+Set-Location 'C:\Users\cpvan\Documents\GIT\Send_outs'
+
+@'
+from pathlib import Path
+
+lines = [
+    "name: Markov Regime Daily Report",
+    "",
+    "on:",
+    "  schedule:",
+    '    - cron: "0 22 * * 1-5"',
+    "  workflow_dispatch:",
+    "",
+    "permissions:",
+    "  contents: read",
+    "",
+    "jobs:",
+    "  run-report:",
+    "    runs-on: ubuntu-latest",
+    "    timeout-minutes: 15",
+    "",
+    "    steps:",
+    "      - name: Checkout repository",
+    "        uses: actions/checkout@v7",
+    "",
+    "      - name: Set up Python 3.12",
+    "        uses: actions/setup-python@v7",
+    "        with:",
+    '          python-version: "3.12"',
+    "",
+    "      - name: Install dependencies",
+    "        run: |",
+    "          python -m pip install --upgrade pip",
+    "          if [ -f requirements.txt ]; then",
+    "            pip install -r requirements.txt",
+    "          fi",
+    "          pip install great-tables css-inline yfinance numpy pandas scikit-learn matplotlib hmmlearn",
+    "",
+    "      - name: Run Markov regime report",
+    "        env:",
+    "          GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}",
+    "          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}",
+    "          RECIPIENT_EMAIL: ${{ secrets.RECIPIENT_EMAIL }}",
+    "        run: |",
+    "          python markov_daily_report.py",
+]
+
+target = Path(".github/workflows/markov_daily_report.yml")
+target.parent.mkdir(parents=True, exist_ok=True)
+target.write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
+print("Updated:", target)
+'@ | Set-Content -Path '.\_fix_baseline_yml.py' -Encoding UTF8
+
+& '.\.venv\Scripts\python.exe' '.\_fix_baseline_yml.py'
+Remove-Item '.\_fix_baseline_yml.py' -Force
