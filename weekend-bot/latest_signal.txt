@@ -1,0 +1,13 @@
+Weekend Crypto Bot — STATUS CHECK (2026-12-10 16:32 UTC)
+Qualifying Coins (> 20D MA): ALGO, AAVE
+Portfolio Equity: $1,000.00 | Cash Buffer: $1,000.00
+Currently in cash. Coins currently above 20D MA: ALGO, AAVE.
+
+--- BACKTEST SUMMARY OVERVIEW ---
+Period: 2021-09-23 to 2026-09-20 | Rule: Buy day 3 / Sell day 6, 20D MA, 0.12% fee/side
+Start: $1,000.00 -> End: $1,888.67 (+88.87% vs Hold -35.45%)
+CAGR: +13.61% | Max DD: -30.75% | Win Rate: 51.4% | Trades: 2043
+
+--- ENTERED TRADES & WEEKEND PERFORMANCE ---
+Realized Net P&L: $+0.00 | Open Est. Net P&L: $+0.00
+Open Positions: None

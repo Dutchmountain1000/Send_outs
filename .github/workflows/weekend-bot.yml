@@ -1,0 +1,50 @@
+name: Weekend Crypto Bot
+
+on:
+  schedule:
+    # Friday 00:30 UTC (evaluates Thursday UTC daily close for weekend entries)
+    - cron: "30 0 * * 5"
+    # Monday 00:30 UTC (evaluates Sunday UTC daily close for weekend exits)
+    - cron: "30 0 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run-weekend-bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pandas numpy yfinance matplotlib
+
+      - name: Run weekend bot signal and state check
+        run: python weekend-bot/weekend_bot.py --once
+
+      - name: Send weekend bot signal summary via Gmail
+        env:
+          GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          RECIPIENT_EMAIL: ${{ secrets.RECIPIENT_EMAIL }}
+        run: python weekend-bot/send_signal_email.py
+
+      - name: Commit updated signal files and bot log
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add weekend-bot/bot_log.csv weekend-bot/latest_signal.html weekend-bot/latest_signal.txt
+          git diff --staged --quiet || git commit -m "Update weekend-bot signal summary and log"
+          git push
